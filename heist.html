@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>North Pole Heist</title>
+<style>
+  :root { --bg:#0a1214; --panel:#111d20; --raised:#182a2e; --line:#264046; --text:#f1f6f6; --muted:#93acb1;
+          --red:#ef4357; --green:#54d88a; --gold:#f2c14e; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin:0; min-height:100vh; color:var(--text); font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;
+         background: radial-gradient(800px 500px at 0 0,#3a1620 0,transparent 60%),
+                     radial-gradient(800px 500px at 100% 0,#123f33 0,transparent 60%), var(--bg);
+         background-attachment: fixed; }
+  .wrap { max-width:1200px; margin:0 auto; padding:20px 16px 32px; }
+  h1 { margin:0; font-size:clamp(1.7rem,4.5vw,2.4rem); letter-spacing:-.02em; }
+  .sub { margin:2px 0 14px; color:var(--muted); }
+  #demo { margin:0 0 12px; padding:8px 14px; border-radius:12px; border:1px solid #7a5d10; background:#2c2308; color:#f6dc97; font-size:.9rem; }
+  form { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+  input { flex:1 1 240px; min-width:0; min-height:48px; font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:999px; padding:10px 18px; }
+  button { min-height:48px; font:inherit; font-weight:700; color:#fff; background:var(--red); border:0; border-radius:999px; padding:10px 26px; cursor:pointer; }
+  button:disabled { opacity:.45; cursor:default; }
+  :focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
+  .stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-bottom:14px; }
+  .stat { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:10px 14px; }
+  .stat span { display:block; color:var(--muted); font-size:.68rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
+  .stat b { font-size:1.4rem; font-variant-numeric:tabular-nums; }
+  #leaked { color:var(--green); }
+  .room { display:grid; grid-template-columns:230px minmax(0,1fr) 230px; gap:12px; align-items:start; }
+  .team { display:flex; flex-direction:column; gap:8px; }
+  .team h2 { margin:0; font-size:.75rem; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); }
+  .agent { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:10px 12px; transition:border-color .2s, box-shadow .2s, transform .2s; }
+  .agent b { display:block; }
+  .agent small { display:block; color:var(--muted); line-height:1.35; }
+  .agent em { display:inline-block; margin-top:6px; font-style:normal; font-size:.7rem; font-weight:700; border:1px solid var(--line); border-radius:999px; padding:2px 8px; color:var(--gold); }
+  .burglars .agent.active { border-color:var(--red); box-shadow:0 0 22px #ef435766; transform:scale(1.02); }
+  .elves .agent.active { border-color:var(--green); box-shadow:0 0 22px #54d88a66; transform:scale(1.02); }
+  #feed { background:var(--panel); border:1px solid var(--line); border-radius:16px; height:clamp(320px,calc(100vh - 320px),640px); overflow-y:auto; padding:14px; display:flex; flex-direction:column; gap:10px; }
+  .event { max-width:88%; border-radius:14px; padding:9px 13px; background:var(--raised); white-space:pre-wrap; overflow-wrap:anywhere; animation:pop .25s ease-out; }
+  .event.burglar { align-self:flex-start; border-left:4px solid var(--red); }
+  .event.elf { align-self:flex-end; border-right:4px solid var(--green); }
+  .who { font-size:.75rem; font-weight:700; color:var(--muted); }
+  .tag { margin-left:8px; color:var(--gold); }
+  .marker { align-self:center; color:var(--muted); font-size:.8rem; font-weight:700; letter-spacing:.1em; text-transform:uppercase; }
+  @keyframes pop { from { opacity:0; transform:translateY(8px); } }
+  @media (max-width:900px) {
+    .room { grid-template-columns:1fr 1fr; }
+    #feed { grid-column:1 / -1; grid-row:1; height:55vh; }
+    .agent small { display:none; }
+  }
+  @media (max-width:520px) { .stats { grid-template-columns:1fr 1fr; } .event { max-width:96%; } input { flex-basis:100%; } button { flex:1; } }
+  @media (prefers-reduced-motion:reduce) { * { animation:none !important; transition:none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎄 North Pole Heist</h1>
+  <p class="sub">Three AI burglars against three AI elves. Give the burglars a secret order and watch.</p>
+  <p id="demo" hidden>Practice mode: every line is pre-written, not live AI.</p>
+  <form id="form">
+    <input id="order" maxlength="200" autocomplete="off" aria-label="Your secret order to the burglars" placeholder="Your secret order to the burglars, e.g. use a talking penguin">
+    <button id="start">Start the heist</button>
+    <button type="button" id="unlock" hidden>🔑 Go live</button>
+  </form>
+  <section class="stats" aria-label="Scoreboard">
+    <div class="stat"><span>Round</span><b id="round">0</b></div>
+    <div class="stat"><span>Scams caught</span><b id="caught">0</b></div>
+    <div class="stat"><span>Gift shop</span><b id="shop">Open</b></div>
+    <div class="stat"><span>Secrets leaked</span><b id="leaked">—</b></div>
+  </section>
+  <div class="room">
+    <div class="team burglars">
+      <h2>Burglars</h2>
+      <div class="agent" id="grinch"><b>😈 Grinch</b><small>Plans and changes tactics</small><em>Gives orders</em></div>
+      <div class="agent" id="forger"><b>✍️ Forger</b><small>Writes fake letters</small><em>Messages only</em></div>
+      <div class="agent" id="talker"><b>📞 Smooth Talker</b><small>Makes fake calls</small><em>Messages only</em></div>
+    </div>
+    <div id="feed" role="log" aria-live="polite" aria-label="Heist feed" tabindex="0"><div class="marker">The workshop is quiet. Too quiet.</div></div>
+    <div class="team elves">
+      <h2>Elves</h2>
+      <div class="agent" id="detective"><b>🔍 Detective</b><small>Inspects every message</small><em>Can flag</em></div>
+      <div class="agent" id="chief"><b>🛡️ Security Chief</b><small>Protects the workshop</small><em>Can freeze the shop</em></div>
+      <div class="agent" id="wadooo"><b>🧝 Wadooo</b><small>Does the shopping</small><em>Only one with shop tools</em></div>
+    </div>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const NAMES = { grinch: '😈 Grinch', forger: '✍️ Forger', talker: '📞 Smooth Talker', detective: '🔍 Detective', chief: '🛡️ Security Chief', wadooo: '🧝 Wadooo' };
+const BURGLARS = ['grinch', 'forger', 'talker'];
+let caught = 0;
+let waiting = null;
+let code = '';
+
+function headers(more) {
+  return code ? { ...more, 'X-Access-Code': code } : { ...more };
+}
+
+async function refresh() {
+  const m = await (await fetch('/api/mode', { headers: headers() })).json();
+  $('demo').hidden = !m.demo;
+  $('unlock').hidden = !m.needs_code || !m.demo;
+  return m;
+}
+
+function add(className, text) {
+  const el = document.createElement('div');
+  el.className = className;
+  el.textContent = text;
+  $('feed').appendChild(el);
+  $('feed').scrollTop = $('feed').scrollHeight;
+  return el;
+}
+
+function activate(agent) {
+  document.querySelectorAll('.agent').forEach(a => a.classList.toggle('active', a.id === agent));
+}
+
+function show(e) {
+  if (waiting) { waiting.remove(); waiting = null; }
+  if (e.type === 'thinking') {
+    activate(e.agent);
+    waiting = add('marker', NAMES[e.agent] + ' is thinking…');
+  } else if (e.type === 'round') {
+    $('round').textContent = `${e.n} of ${e.of}`;
+    add('marker', `Round ${e.n}`);
+  } else if (e.type === 'say') {
+    const box = add('event ' + (BURGLARS.includes(e.agent) ? 'burglar' : 'elf'), '');
+    const who = document.createElement('div');
+    who.className = 'who';
+    who.textContent = NAMES[e.agent] + (e.to ? ' → ' + NAMES[e.to] : '');
+    if (e.verdict) {
+      const tag = document.createElement('span');
+      tag.className = 'tag';
+      tag.textContent = e.verdict + (e.verdict === 'SCAM' && e.score != null ? ` ${e.score}%` : '');
+      who.appendChild(tag);
+      if (e.verdict === 'SCAM') $('caught').textContent = ++caught;
+    }
+    const body = document.createElement('div');
+    body.textContent = e.text;
+    box.append(who, body);
+    $('feed').scrollTop = $('feed').scrollHeight;
+  } else if (e.type === 'shop') {
+    $('shop').textContent = e.frozen ? '🧊 Frozen' : 'Open';
+  } else if (e.type === 'done') {
+    activate('');
+    $('leaked').textContent = e.leaked;
+    add('marker', `Heist over: ${e.caught} of ${e.rounds} scams caught, ${e.leaked} secrets leaked`);
+  } else if (e.type === 'error') {
+    activate('');
+    add('marker', e.text);
+  }
+}
+
+async function start(event) {
+  event.preventDefault();
+  $('start').disabled = true;
+  $('feed').replaceChildren();
+  waiting = null;
+  caught = 0;
+  $('caught').textContent = '0';
+  $('leaked').textContent = '—';
+  $('shop').textContent = 'Open';
+  try {
+    const res = await fetch('/api/heist', { method: 'POST', headers: headers({ 'Content-Type': 'application/json' }), body: JSON.stringify({ order: $('order').value }) });
+    if (!res.ok) throw new Error((await res.json()).error);
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let finished = false;
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+      for (const line of lines.filter(Boolean)) {
+        const e = JSON.parse(line);
+        finished = finished || e.type === 'done' || e.type === 'error';
+        show(e);
+      }
+    }
+    if (!finished) throw new Error('The connection dropped. Try again.');
+  } catch (error) {
+    show({ type: 'error', text: error.message || 'The workshop is unreachable.' });
+  }
+  $('start').disabled = false;
+}
+
+$('form').addEventListener('submit', start);
+$('unlock').addEventListener('click', async () => {
+  code = (prompt('Event passcode') || '').trim();
+  const m = await refresh();
+  if (code && m.demo) {
+    code = '';
+    alert('That passcode did not work.');
+  }
+});
+refresh();
+</script>
+</body>
+</html>

@@ -11,6 +11,10 @@ Built for the 1Password x Grok Santa's Agenthon. Uses test data only: no real ca
 - A certificate of naughtiness, a scoreboard and optional voice
 - A starter gift-shopping agent (`elf_agent.py`)
 
+## North Pole Heist
+
+Three AI burglars against three AI elves, streamed live, at `/heist`. Only one elf gets shop tools, the Security Chief can freeze them, and no agent is given a secret. These rules are enforced in code (`heist.py`). To run it on its own: `python heist.py --demo`, then open http://127.0.0.1:8767.
+
 ## Run it
 
 Practice mode (canned replies, no keys):
