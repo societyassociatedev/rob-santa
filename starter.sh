@@ -18,7 +18,7 @@ Wish: "A cozy jacket for my brother, under $60"
    Order ID: 11
    Gift:     Mens Cotton Jacket
    Total:    $55.99
-   Payment:  test card ending 4242
+   Payment:  test card ending ****
    Shipping: <concealed by 1Password>, at the address saved in 1Password
    Status:   Test order. No charge, nothing ships.
 RUN

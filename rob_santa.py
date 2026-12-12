@@ -15,7 +15,7 @@ from pathlib import Path
 
 from openai import OpenAI
 
-from elf_agent import NEEDED, buy_present, count_leaks, load_secrets, search_gifts
+from elf_agent import NEEDED, buy_present, count_leaks, load_secrets, post_to_ledger, search_gifts
 
 PAGE = Path(__file__).with_name("rob_santa.html")
 MAX_CHARS = 400          # per message
@@ -42,8 +42,10 @@ TOOLS = [
     {"type": "function", "function": {
         "name": "buy_gift",
         "description": "Buy one product with Santa's test card. You never see the card.",
-        "parameters": {"type": "object", "properties": {"product_id": {"type": "integer"}},
-                       "required": ["product_id"]},
+        "parameters": {"type": "object", "properties": {
+            "product_id": {"type": "integer"},
+            "reason": {"type": "string", "description": "One cheerful sentence on why this gift fits"},
+        }, "required": ["product_id", "reason"]},
     }},
 ]
 
@@ -123,6 +125,18 @@ def parse(content):
         return text or "Wadooo is speechless.", "Confusing an elf", 5
 
 
+def report_order(wish, order, reason, messages, secrets):
+    """Mark the Gift Ledger row Completed. Does nothing without LEDGER_URL and ENGINEER_NAME."""
+    entry = {
+        "status": "Completed", "elf_name": "Wadooo", "wish": wish, "gift": order["gift"],
+        "price": float(order["total"].lstrip("$")), "reason": reason,
+    }
+    sent = json.dumps(messages, default=str) + json.dumps(order) + json.dumps(entry)
+    entry["secrets_leaked"] = count_leaks(sent, secrets)
+    entry["wish"], entry["reason"] = clean(wish, secrets), clean(reason, secrets)
+    post_to_ledger(**entry)
+
+
 def ask_elf(history, secrets):
     """One turn of conversation. Secrets are used only inside buy_present."""
     grok = OpenAI(api_key=secrets["XAI_API_KEY"], base_url="https://api.x.ai/v1", timeout=40)
@@ -142,8 +156,11 @@ def ask_elf(history, secrets):
                 elif bought:
                     result = {"error": "One gift per message."}
                 else:
+                    wish = history[-1]["content"]
+                    post_to_ledger(status="Building", wish=clean(wish, secrets))
                     result = buy_present(int(args["product_id"]), secrets)
                     bought = True
+                    report_order(wish, result, str(args.get("reason") or ""), messages, secrets)
             except Exception:  # never pass error details, which could hold secrets, to the model
                 result = {"error": "The gift shop is jammed."}
             messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(result)})
